@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+</head>
+</html>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      color: red;
+    }
+
+    #search {
+      padding: 10px;
+      width: 80%;
+      max-width: 300px;
+
+    }
+
+    #container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 15px;
+    }
+
+    .pokemon-card {
+      background-color: white;
+      width: 150px;
+      padding: 10px;
+    }
+
+    .pokemon-card img {
+      width: 100px;
+      cursor: pointer;
+    }
+
+    #pagination {
+      margin-top: 20px;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      background-color: orange;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>Pokédex</h1>
+  <input type="text" id="search" placeholder="Buscar Pokémon" />
+  <div id="container"></div>
+  <div id="pagination">
+    <button id="prev">Anterior</button>
+    <button id="next">Siguiente</button>
+  </div>
+
+  <script>
+  const container = document.getElementById("container");
+  const searchInput = document.getElementById("search");
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+
+  let currentPage = 1;
+  const limit = 20;
+  let allPokemonNames = [];
+
+  async function fetchAllPokemonNames() {
+    const res = await fetch("https://pokeapi.co/api/v2/pokemon?limit=10000");
+    const data = await res.json();
+    allPokemonNames = data.results.map(p => p.name);
+  }
+
+  async function fetchPokemon(page) {
+    const offset = (page - 1) * limit;
+    const url = `https://pokeapi.co/api/v2/pokemon?limit=${limit}&offset=${offset}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const pokemonList = data.results;
+
+    container.innerHTML = "";
+
+    for (const pokemon of pokemonList) {
+      const pokeData = await fetch(pokemon.url).then(res => res.json());
+      createPokemonCard(pokeData);
+    }
+  }
+
+  function createPokemonCard(pokeData) {
+    const card = document.createElement("div");
+    card.className = "pokemon-card";
+
+    const img = document.createElement("img");
+    img.src = pokeData.sprites.front_default;
+    img.alt = pokeData.name;
+    img.onclick = () => window.open(img.src, "_blank");
+
+    const name = document.createElement("p");
+    name.textContent = pokeData.name;
+
+    card.appendChild(img);
+    card.appendChild(name);
+    container.appendChild(card);
+  }
+
+  async function searchPokemonByPartialName(query) {
+    const matches = allPokemonNames.filter(name => name.includes(query.toLowerCase()));
+    if (matches.length === 0) {
+      container.innerHTML = `<p>No se encontró ningún Pokémon que coincida con "${query}".</p>`;
+      return;
+    }
+
+    container.innerHTML = "";
+    for (const name of matches.slice(0, 20)) {
+      try {
+        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${name}`);
+        const pokeData = await res.json();
+        createPokemonCard(pokeData);
+      } catch (error) {
+        console.error(`Error al cargar ${name}`);
+      }
+    }
+  }
+
+  searchInput.addEventListener("input", () => {
+    const query = searchInput.value.trim().toLowerCase();
+    if (query === "") {
+      fetchPokemon(currentPage);
+    } else {
+      searchPokemonByPartialName(query);
+    }
+  });
+
+  prevBtn.addEventListener("click", () => {
+    if (currentPage > 1) {
+      currentPage--;
+      fetchPokemon(currentPage);
+    }
+  });
+
+  nextBtn.addEventListener("click", () => {
+    currentPage++;
+    fetchPokemon(currentPage);
+  });
+
+  fetchAllPokemonNames().then(() => fetchPokemon(currentPage));
+</script>
+</body>
+</html>
